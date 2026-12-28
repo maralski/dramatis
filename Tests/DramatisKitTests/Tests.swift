@@ -1,0 +1,66 @@
+import Foundation
+import Testing
+@testable import DramatisKit
+
+@Test func readsTheFirstSentenceAndTheClosingQuestion() {
+    let answer = """
+    ## Done
+
+    **All 42 tests pass** in `/Users/me/app/Sources/Parser.swift:12`. I also tidied the imports.
+
+    ```swift
+    let x = 1
+    ```
+    | a | b |
+    - See [the docs](https://example.com/a).
+
+    Shall I delete the old migration?
+    """
+    #expect(Line.spoken(answer) == "All 42 tests pass in Parser.swift. Shall I delete the old migration?")
+}
+
+@Test(arguments: [
+    ("", ""), ("```\ncode\n```", ""), ("One. Two.", "One."), ("Ready?", "Ready?"),
+    ("Use snake_case_names and 3 * 4.", "Use snake_case_names and 3 * 4."),
+    ("See https://a.b/c?d now.", "See a link now."), ("1. First step done", "First step done"),
+    ("Tests and/or lint.", "Tests and/or lint."),
+])
+func linesStayReadable(markdown: String, line: String) { #expect(Line.spoken(markdown) == line) }
+
+@Test func longLinesEndAtAPause() {
+    let line = Line.spoken(String(repeating: "a long clause, ", count: 40) + "end.")
+    #expect(line.count <= 221 && line.hasSuffix("clause."))
+}
+
+@Test func hooksBecomeEvents() {
+    func event(_ json: String) -> Event? { Event(hook: Data(json.utf8)) }
+    let stop = event(#"{"hook_event_name":"Stop","session_id":"s","cwd":"/x/shop","last_assistant_message":"Done."}"#)
+    #expect(stop?.kind == .finished && stop?.project == "shop" && stop?.message == "Done.")
+    let ask = event(#"{"hook_event_name":"Notification","cwd":"/x/shop","message":"Claude needs your permission"}"#)
+    #expect(ask?.kind == .needsYou)
+    let codex = event(#"{"type":"agent-turn-complete","thread-id":"t","cwd":"/x/api","last-assistant-message":"Fixed."}"#)
+    #expect(codex?.project == "api" && codex?.kind == .finished)
+    #expect(event(#"{"hook_event_name":"Stop","stop_hook_active":true,"last_assistant_message":"x"}"#) == nil)
+    #expect(event(#"{"hook_event_name":"Notification","notification_type":"idle_prompt","message":"x"}"#) == nil)
+    #expect(event("not json") == nil)
+}
+
+@Test func projectsKeepTheirOwnCharacter() {
+    var troupe = Troupe()
+    let names = (0..<8).map { troupe.character(for: "p\($0)").name }
+    #expect(Set(names).count == 8)
+    #expect(troupe.character(for: "p3").name == names[3])
+    troupe.roles["p3"] = "Witch"
+    #expect(troupe.character(for: "p3").name == "Witch")
+    troupe.roles["p4"] = "Nobody"
+    #expect(troupe.characters.contains(troupe.character(for: "p4")))
+}
+
+@Test func thoseWhoWaitForYouSpeakFirst() {
+    func event(_ kind: Event.Kind, _ session: String, _ time: Double) -> Event {
+        Event(kind: kind, session: session, project: "my-shop", message: session, date: Date(timeIntervalSince1970: time))
+    }
+    let events = [event(.finished, "a", 1), event(.finished, "a", 3), event(.finished, "b", 2), event(.needsYou, "c", 4)]
+    #expect(Playbill.order(events).map(\.session) == ["c", "b", "a"])
+    #expect(Playbill.line(for: events[0]) == "my shop: a")
+}

@@ -1,0 +1,15 @@
+{
+  "originHash" : "eaa8c843f9b9496ce4a0c2f9e005b97c581223af43dcac5aca6ec3f9b82805d4",
+  "pins" : [
+    {
+      "identity" : "ming-tts",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/maralski/ming-tts.git",
+      "state" : {
+        "revision" : "b074cf9fcc42d9574a7fafa6550746c4afb2dad0",
+        "version" : "0.2.2"
+      }
+    }
+  ],
+  "version" : 3
+}
