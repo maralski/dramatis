@@ -55,10 +55,14 @@ struct HouseMenu: View {
         }
 
         Menu("Connect an Agent") {
-            Button("Copy Hooks for Claude Code") { copy(Settings.claudeCode(program: house.program)) }
+            if !house.hasLastingPlace {
+                Text("Move Dramatis to Applications first")
+                Divider()
+            }
+            Button("Copy Hooks for Claude Code") { copy(Settings.claudeCode(program: house.program)) }.disabled(!house.hasLastingPlace)
             Button("Open Claude Code Settings") { reveal(".claude/settings.json") }
             Divider()
-            Button("Copy Line for Codex") { copy(Settings.codex(program: house.program)) }
+            Button("Copy Line for Codex") { copy(Settings.codex(program: house.program)) }.disabled(!house.hasLastingPlace)
             Button("Open Codex Settings") { reveal(".codex/config.toml") }
         }
         Button("Edit Characters…") { house.editCharacters() }

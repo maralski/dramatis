@@ -7,4 +7,8 @@ public enum Program {
         let found = called.contains("/") ? nil : folders.map { $0 + "/" + called }.first(where: FileManager.default.isExecutableFile)
         return URL(fileURLWithPath: found ?? called).standardizedFileURL.path
     }
+
+    /// Whether a program stays where it is: not on a mounted disk image, and not in the random folder
+    /// macOS runs a download from until it is moved.
+    public static func isLasting(_ path: String) -> Bool { !path.hasPrefix("/Volumes/") && !path.contains("/AppTranslocation/") }
 }

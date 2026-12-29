@@ -73,6 +73,9 @@ final class House {
     /// The command-line program next to this one, which the agents call.
     var program: String { Bundle.main.bundleURL.appending(path: "Contents/MacOS/dramatis").path }
 
+    /// The agents' settings name this place. Opened from the disk image or the downloads, the app runs from a temporary one.
+    var hasLastingPlace: Bool { Program.isLasting(Bundle.main.bundlePath) }
+
     // MARK: what it does
 
     func cast(_ character: Character, in project: String) {

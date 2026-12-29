@@ -86,6 +86,12 @@ func linesStayReadable(markdown: String, line: String) { #expect(Line.spoken(mar
     #expect(Program.path(of: "/bin/../bin/sh", searching: []) == "/bin/sh")
 }
 
+@Test func onlyALastingPlaceGoesIntoTheSettings() {
+    #expect(Program.isLasting("/Applications/Dramatis.app"))
+    #expect(!Program.isLasting("/Volumes/Dramatis/Dramatis.app"))
+    #expect(!Program.isLasting("/private/var/folders/x/T/AppTranslocation/1-2/d/Dramatis.app"))
+}
+
 /// Plays a line that is made at `rate` seconds of work per second of sound: how late it starts, and whether it runs dry.
 private func rehearse(seconds: Double, expected: Double, rate: Double) -> (start: Double, gap: Bool) {
     let chunk = 0.08

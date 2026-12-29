@@ -5,7 +5,7 @@ import MingTTS
 public struct StageError: Error, CustomStringConvertible {
     public let description: String
     public static let noModel = StageError(description: "No voice model found. Download it once (3 GB):\n  \(Stage.download)")
-    public static let alreadyRunning = StageError(description: "dramatis is already running, in the menu bar or in another terminal.")
+    public static let alreadyRunning = StageError(description: "Another copy of Dramatis is running.")
 }
 
 /// Speaks the agents' reports, one at a time. The voice model is loaded when there is something to say
@@ -26,7 +26,6 @@ public final class Stage: @unchecked Sendable {
     public var onStatus: @Sendable (Status) -> Void = { _ in }
     public var onLine: @Sendable (_ character: String, _ line: String, _ heardAfter: TimeInterval) -> Void = { _, _, _ in }
 
-    private let out: URL?
     private let releaseAfter: TimeInterval
     /// Everything that needs the model happens here, in order. Each job drains its own autorelease pool:
     /// otherwise a dropped model stays in memory while the next job loads a new one.
@@ -41,9 +40,8 @@ public final class Stage: @unchecked Sendable {
     private var isCut = false
     private var muted = false
 
-    /// - out: a folder for sound files, instead of playing them.
-    public init(home: Home = Home(), out: URL? = nil, releaseAfter: TimeInterval = 60) {
-        self.home = home; self.out = out; self.releaseAfter = releaseAfter
+    public init(home: Home = Home(), releaseAfter: TimeInterval = 60) {
+        self.home = home; self.releaseAfter = releaseAfter
     }
 
     // MARK: control
@@ -122,8 +120,7 @@ public final class Stage: @unchecked Sendable {
                 let known = troupe
                 let character = troupe.character(for: event.project)
                 if troupe != known { try home.save(troupe) }
-                let file = out?.appending(path: "\(Int(event.date.timeIntervalSince1970 * 1000))-\(event.project).wav")
-                try speak(Playbill.line(for: event), as: character, project: event.project, to: file)
+                try speak(Playbill.line(for: event), as: character, project: event.project, to: nil)
             }
         }
     }
@@ -139,6 +136,8 @@ public final class Stage: @unchecked Sendable {
     private func speak(_ text: String, as character: Character, project: String, to file: URL?) throws {
         let awake = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Speaking")
         defer { ProcessInfo.processInfo.endActivity(awake) }
+        // Before the model loads, so that stopping or pausing counts from here on.
+        lock.withLock { isCut = false }
         let start = Date.now
         let voice = try voice(of: character, in: home.loadTroupe())
         let model = try loadedModel()
@@ -146,7 +145,7 @@ public final class Stage: @unchecked Sendable {
         onStatus(.speaking(character: character.name, project: project))
 
         let speaker = file == nil ? Speaker(sampleRate: MingTTSModel.sampleRate, expected: Pacing.expectedSeconds(text)) : nil
-        lock.withLock { self.speaker = speaker; isCut = false }
+        lock.withLock { self.speaker = speaker }
         defer { lock.withLock { self.speaker = nil } }
         struct Cut: Error {}
         var first: TimeInterval?
