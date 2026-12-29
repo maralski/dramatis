@@ -19,7 +19,7 @@ You need a Mac with Apple silicon, macOS 14 or later, and the voice model (3 GB,
 brew install hf && hf download inclusionAI/Ming-3.0-tts-0.5B
 ```
 
-**In the menu bar.** Download `Dramatis-app` from the [releases](https://github.com/maralski/dramatis/releases), move Dramatis to Applications and open it. The menu connects your agents, pauses the voices, repeats a line, and lets you choose who plays what.
+**In the menu bar.** Download the `.dmg` from the [latest release](https://github.com/maralski/dramatis/releases/latest), open it, drag Dramatis onto Applications and start it from there. The menu connects your agents, pauses the voices, repeats a line, and lets you choose who plays what.
 
 **In a terminal.**
 

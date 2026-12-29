@@ -1,14 +1,14 @@
 #!/bin/zsh
-# Builds the two downloads in dist/, each with LICENSE, NOTICE and README:
+# Builds the two downloads in dist/:
 #   dramatis-VERSION-macos-arm64.zip   the command-line program
-#   Dramatis-app-VERSION-arm64.zip     the menu bar app, with the command-line program inside
+#   Dramatis-VERSION-arm64.dmg         the menu bar app, with the command-line program inside
 #
 #   scripts/build-release.sh
 #
 # Ad-hoc signed unless DRAMATIS_SIGN_IDENTITY names a Developer ID Application identity. With
 # DRAMATIS_NOTARY_PROFILE (a notarytool keychain profile) as well, both go to Apple's notary
-# service. The app gets its ticket stapled. A bare program can't carry one, so Gatekeeper looks
-# it up online the first time.
+# service. The app and its disk image get their tickets stapled. A bare program can't carry one,
+# so Gatekeeper looks it up online the first time.
 set -euo pipefail
 
 cd "${0:A:h:h}"
@@ -29,9 +29,9 @@ swift build -c release --arch arm64
 BIN="$(swift build -c release --arch arm64 --show-bin-path)"
 
 TOOL="dist/dramatis-${VERSION}-macos-arm64"
-FOLDER="dist/Dramatis-app-${VERSION}-arm64"
-APP="${FOLDER}/Dramatis.app"
-rm -rf "${TOOL}" "${TOOL}.zip" "${FOLDER}" "${FOLDER}.zip"
+APP="dist/Dramatis.app"
+DMG="dist/Dramatis-${VERSION}-arm64.dmg"
+rm -rf "${TOOL}" "${TOOL}.zip" "${APP}" "${APP}.zip" "${DMG}"
 
 mkdir -p "${TOOL}"
 cp "${BIN}/dramatis" LICENSE NOTICE README.md "${TOOL}/"
@@ -41,15 +41,14 @@ mkdir -p "${APP}/Contents/MacOS" "${APP}/Contents/Resources"
 sed "s/VERSION/${VERSION}/" Resources/Info.plist > "${APP}/Contents/Info.plist"
 cp Resources/AppIcon.icns LICENSE NOTICE "${APP}/Contents/Resources/"
 cp "${TOOL}/dramatis" "${BIN}/DramatisMenu" "${APP}/Contents/MacOS/"
-cp LICENSE NOTICE README.md "${FOLDER}/"
 sign io.github.maralski.dramatis.menu "${APP}"
 
 ditto -c -k --keepParent "${TOOL}" "${TOOL}.zip"
-ditto -c -k --keepParent "${APP}" "${FOLDER}.zip"
+ditto -c -k --keepParent "${APP}" "${APP}.zip" # only for the notary service
 notarize "${TOOL}.zip" & 
-notarize "${FOLDER}.zip"
+notarize "${APP}.zip"
 wait $!
 if [[ -n "${PROFILE}" ]]; then xcrun stapler staple "${APP}"; fi
-rm "${FOLDER}.zip"
-ditto -c -k --keepParent "${FOLDER}" "${FOLDER}.zip"
-shasum -a 256 "${TOOL}.zip" "${FOLDER}.zip"
+rm "${APP}.zip"
+scripts/build-dmg.sh "${APP}" "${DMG}"
+shasum -a 256 "${TOOL}.zip" "${DMG}"
