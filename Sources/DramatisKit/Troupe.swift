@@ -26,14 +26,15 @@ public struct Troupe: Codable, Equatable, Sendable {
         return choice
     }
 
+    /// Age, pitch, texture and pace make a voice. "A sea captain" on its own can come out as anyone.
     public static let standard = [
-        Character(name: "Captain", voice: "a gravelly old sea captain"),
-        Character(name: "Host", voice: "a cheerful young radio host"),
-        Character(name: "Computer", voice: "a calm, precise ship's computer"),
-        Character(name: "Butler", voice: "a dry, impeccably polite elderly English butler"),
-        Character(name: "Detective", voice: "a world-weary detective with a low, slow voice"),
-        Character(name: "Coach", voice: "an energetic sports coach giving a pep talk"),
-        Character(name: "Librarian", voice: "a soft-spoken librarian, almost whispering"),
-        Character(name: "Witch", voice: "a cackling old witch"),
+        Character(name: "Captain", voice: "An old man with a deep, rough, gravelly voice, speaking slowly and gruffly, like a sea captain."),
+        Character(name: "Host", voice: "A young woman with a bright, high, cheerful voice, speaking fast and smiling, like a radio host."),
+        Character(name: "Computer", voice: "A middle-aged woman with a calm, clear, even voice, speaking precisely and without emotion, like a computer."),
+        Character(name: "Butler", voice: "An elderly English man with a dry, refined, polite voice, speaking formally in a British accent."),
+        Character(name: "Detective", voice: "A middle-aged man with a very low, tired, husky voice, speaking slowly and quietly."),
+        Character(name: "Coach", voice: "A young man with a loud, energetic, excited voice, speaking fast and forcefully, like a sports coach."),
+        Character(name: "Librarian", voice: "A young woman with a soft, gentle, breathy voice, speaking quietly, almost whispering."),
+        Character(name: "Witch", voice: "A very old woman with a high, creaky, shrill voice, speaking with sinister glee."),
     ]
 }

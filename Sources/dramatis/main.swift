@@ -14,6 +14,7 @@ let home = ProcessInfo.processInfo.environment["DRAMATIS_HOME"].map { URL(fileUR
     ?? URL.applicationSupportDirectory.appending(path: "Dramatis")
 let queue = home.appending(path: "queue")
 let troupeFile = home.appending(path: "troupe.json")
+let recordings = home.appending(path: "voices")
 /// Older reports are not news.
 let staleAfter: TimeInterval = 120
 
@@ -82,8 +83,43 @@ func loadModel() throws -> MingTTSModel {
     return try MingTTSModel(directory: checkpoint.directory)
 }
 
-func speak(_ text: String, as character: Character, model: MingTTSModel, out: URL?) throws {
-    let request = try MingRequest(text: text, task: .voiceDesign(character.voice), language: .english, conditioning: .zeroSpeaker)
+func recording(of character: Character) -> MingReferenceVoice? {
+    guard let data = try? Data(contentsOf: recordings.appending(path: character.recordingName)) else { return nil }
+    return try? PropertyListDecoder().decode(MingReferenceVoice.self, from: data)
+}
+
+/// The character's recorded voice, made from the description the first time.
+func voice(of character: Character, in troupe: Troupe, model: MingTTSModel) throws -> MingReferenceVoice {
+    if let known = recording(of: character) { return known }
+    print("Casting \(character.name)...")
+    var takes: [MingReferenceVoice] = []
+    // Up to twice as many tries, for the takes that go wrong.
+    for seed in 0..<UInt64(Casting.takes * 2) where takes.count < Casting.takes {
+        var options = SynthesisOptions()
+        options.seed = seed
+        options.maxSteps = 150 // 12 s; a normal take is about 5 s.
+        // Without a speaker row the model follows the description much more closely than with an empty one.
+        let request = try MingRequest(text: Casting.auditionText, task: .voiceDesign(character.voice), language: .english, conditioning: .noSpeaker)
+        var samples: [Float] = []
+        let reports = try model.synthesize(request, options: options) { _, chunk in samples += chunk }
+        let clip = trimSilence(samples, sampleRate: MingTTSModel.sampleRate)
+        guard Casting.isUsable(seconds: Double(clip.count) / Double(MingTTSModel.sampleRate), finished: reports.allSatisfy(\.stopped)) else { continue }
+        takes.append(try model.encodeReference(samples: clip, sampleRate: MingTTSModel.sampleRate, transcript: Casting.auditionText))
+    }
+    let cast = troupe.characters.filter { $0 != character }.compactMap { recording(of: $0)?.speakerEmbedding }
+    guard let choice = Casting.mostDistinct(takes.map(\.speakerEmbedding), from: cast) else {
+        throw MingTTSError.badInput("no usable voice for \(character.name); try another description")
+    }
+    try FileManager.default.createDirectory(at: recordings, withIntermediateDirectories: true)
+    let encoder = PropertyListEncoder()
+    encoder.outputFormat = .binary
+    try encoder.encode(takes[choice]).write(to: recordings.appending(path: character.recordingName), options: .atomic)
+    return takes[choice]
+}
+
+func speak(_ text: String, as character: Character, in troupe: Troupe, model: MingTTSModel, out: URL?) throws {
+    let voice = try voice(of: character, in: troupe, model: model)
+    let request = try MingRequest(text: text, task: .plain, language: .english, conditioning: .clone(voice))
     let start = Date.now
     var first: TimeInterval?
     var samples: [Float] = []
@@ -101,8 +137,12 @@ func serve(out: URL?) throws {
     let files = FileManager.default
     try files.createDirectory(at: queue, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
     if let out { try files.createDirectory(at: out, withIntermediateDirectories: true) }
-    let model = try loadModel()
     setvbuf(stdout, nil, _IOLBF, 0)
+    let model = try loadModel()
+    let troupe = try loadTroupe()
+    for character in troupe.characters {
+        do { _ = try voice(of: character, in: troupe, model: model) } catch { print("\(error)") }
+    }
     print("Listening. Connect your agents with: dramatis hooks")
 
     while true {
@@ -121,7 +161,7 @@ func serve(out: URL?) throws {
             if troupe != known { try save(troupe) }
             let line = Playbill.line(for: event)
             let file = out?.appending(path: "\(Int(event.date.timeIntervalSince1970 * 1000))-\(event.project).wav")
-            do { try speak(line, as: character, model: model, out: file) } catch { print("Could not speak: \(error)") }
+            do { try speak(line, as: character, in: troupe, model: model, out: file) } catch { print("Could not speak: \(error)") }
         }
         Thread.sleep(forTimeInterval: 0.2)
     }
@@ -148,7 +188,7 @@ do {
         guard !text.isEmpty else { fail(usage) }
         guard let character = name.map({ name in troupe.characters.first { $0.name.lowercased() == name.lowercased() } }) ?? troupe.characters.first
         else { fail("No such character. There are: " + troupe.characters.map(\.name).joined(separator: ", ")) }
-        try speak(text, as: character, model: loadModel(), out: out)
+        try speak(text, as: character, in: troupe, model: loadModel(), out: out)
     case "hooks":
         let program = URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL.path
         print("""

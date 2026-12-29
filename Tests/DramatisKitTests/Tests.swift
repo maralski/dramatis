@@ -64,3 +64,19 @@ func linesStayReadable(markdown: String, line: String) { #expect(Line.spoken(mar
     #expect(Playbill.order(events).map(\.session) == ["c", "b", "a"])
     #expect(Playbill.line(for: events[0]) == "my shop: a")
 }
+
+@Test func castsTheTakeThatSoundsLeastLikeTheOthers() {
+    let cast: [[Float]] = [[1, 0, 0], [0, 1, 0]]
+    #expect(Casting.mostDistinct([[1, 0.1, 0], [0.2, 0.2, 1], [0, 2, 0.1]], from: cast) == 1)
+    #expect(Casting.mostDistinct([[1, 0, 0]], from: []) == 0)
+    #expect(Casting.mostDistinct([], from: cast) == nil)
+    #expect(Casting.isUsable(seconds: 5, finished: true))
+    #expect(!Casting.isUsable(seconds: 5, finished: false) && !Casting.isUsable(seconds: 19, finished: true))
+}
+
+@Test func aNewDescriptionGetsANewRecording() {
+    let captain = Character(name: "Old Captain/2", voice: "deep")
+    #expect(captain.recordingName == Character(name: "Old Captain/2", voice: "deep").recordingName)
+    #expect(captain.recordingName != Character(name: "Old Captain/2", voice: "high").recordingName)
+    #expect(captain.recordingName.hasPrefix("old-captain-2-"))
+}

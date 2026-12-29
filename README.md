@@ -5,7 +5,8 @@
 > Early prototype. It works from the command line, and settings may still change.
 
 - **All on your Mac.** The voices are made by [Ming-3.0-tts-0.5B](https://huggingface.co/inclusionAI/Ming-3.0-tts-0.5B) through [MingTTS](https://github.com/maralski/ming-tts), on the GPU. No account, no key, no Python.
-- **Voices are descriptions.** Write "a dry, impeccably polite elderly English butler" in `troupe.json` and that is who speaks.
+- **Voices are descriptions.** Write "An old man with a deep, rough, gravelly voice, speaking slowly and gruffly" in `troupe.json` and that is who speaks. Say how old, how high, what texture and how fast: "a sea captain" on its own can come out as anyone.
+- **A voice stays the same.** Each character is recorded once, from its description, and every line copies that recording. Of three takes, the one least like the other characters is kept.
 - **It says what happened**, not just that something did: the first sentence of the answer, and the question it ends with.
 - **It doesn't slow the agent down.** The hook takes about 13 ms. Speech starts about 0.4 s later (M3 Max).
 - Agents that wait for you speak first. Reports older than two minutes are dropped.
@@ -30,12 +31,11 @@ swift build -c release
 .build/release/dramatis serve
 ```
 
-`dramatis hooks` prints the settings for Claude Code and Codex. Projects get characters by themselves; change who plays what in `~/Library/Application Support/Dramatis/troupe.json`.
+The first start records the eight voices, which takes about a minute on an M3 Max. `dramatis hooks` prints the settings for Claude Code and Codex. Projects get characters by themselves; change who plays what in `~/Library/Application Support/Dramatis/troupe.json`. For another take on a character, change its description.
 
 ## Not done yet
 
 - A menu bar app, so nothing has to run in a terminal.
-- Freeze each character's voice: the same description can sound slightly different from line to line. Making one reference clip per character and cloning it would fix that.
 - Speed: when the Mac is busy, speech is made slightly slower than it plays, so there can be gaps.
 - Memory: the server holds about 3.8 GB, mostly weights mapped from the file.
 - A signed and notarized download, and a Homebrew formula.
