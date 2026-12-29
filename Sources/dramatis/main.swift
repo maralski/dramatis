@@ -3,11 +3,14 @@ import DramatisKit
 import Foundation
 import MingTTS
 
+let version = "0.1.0"
+
 let usage = """
 usage: dramatis serve [--out DIR]    speak what the agents report (or write it to DIR)
        dramatis hook [JSON]          pass on a hook's report, from standard input or as an argument
        dramatis say [--as NAME] TEXT speak a text
        dramatis hooks                print the settings that connect Claude Code and Codex
+       dramatis --version
 """
 
 let home = ProcessInfo.processInfo.environment["DRAMATIS_HOME"].map { URL(fileURLWithPath: $0) }
@@ -190,7 +193,8 @@ do {
         else { fail("No such character. There are: " + troupe.characters.map(\.name).joined(separator: ", ")) }
         try speak(text, as: character, in: troupe, model: loadModel(), out: out)
     case "hooks":
-        let program = URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL.path
+        let path = (ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator: ":").map(String.init)
+        let program = Program.path(of: CommandLine.arguments[0], searching: path)
         print("""
         Claude Code, in ~/.claude/settings.json:
 
@@ -203,6 +207,8 @@ do {
 
         notify = ["\(program)", "hook"]
         """)
+    case "--version":
+        print("dramatis \(version)")
     default:
         fail(usage)
     }

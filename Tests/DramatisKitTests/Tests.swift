@@ -80,3 +80,8 @@ func linesStayReadable(markdown: String, line: String) { #expect(Line.spoken(mar
     #expect(captain.recordingName != Character(name: "Old Captain/2", voice: "high").recordingName)
     #expect(captain.recordingName.hasPrefix("old-captain-2-"))
 }
+
+@Test func findsItselfWhenCalledByName() {
+    #expect(Program.path(of: "sh", searching: ["/nowhere", "/bin"]) == "/bin/sh")
+    #expect(Program.path(of: "/bin/../bin/sh", searching: []) == "/bin/sh")
+}

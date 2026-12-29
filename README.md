@@ -13,32 +13,30 @@
 
 ## Try it
 
-You need a Mac with Apple silicon, Xcode 16 or later, and the voice model (3 GB, once).
+You need a Mac with Apple silicon, macOS 14 or later, and the voice model (3 GB, once).
 
 ```bash
-hf download inclusionAI/Ming-3.0-tts-0.5B
+brew install maralski/tap/dramatis
 ```
 ```bash
-git clone https://github.com/maralski/dramatis.git && cd dramatis
+brew install hf && hf download inclusionAI/Ming-3.0-tts-0.5B
 ```
 ```bash
-swift build -c release
+dramatis say --as butler "The tests pass, if one may say so."
 ```
 ```bash
-.build/release/dramatis say --as butler "The tests pass, if one may say so."
-```
-```bash
-.build/release/dramatis serve
+dramatis serve
 ```
 
 The first start records the eight voices, which takes about a minute on an M3 Max. `dramatis hooks` prints the settings for Claude Code and Codex. Projects get characters by themselves; change who plays what in `~/Library/Application Support/Dramatis/troupe.json`. For another take on a character, change its description.
+
+To build it yourself, with Xcode 16 or later: `swift build -c release`. The program is then `.build/release/dramatis`.
 
 ## Not done yet
 
 - A menu bar app, so nothing has to run in a terminal.
 - Speed: when the Mac is busy, speech is made slightly slower than it plays, so there can be gaps.
 - Memory: the server holds about 3.8 GB, mostly weights mapped from the file.
-- A signed and notarized download, and a Homebrew formula.
 
 ## License
 
