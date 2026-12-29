@@ -28,8 +28,9 @@ public final class Stage: @unchecked Sendable {
 
     private let out: URL?
     private let releaseAfter: TimeInterval
-    /// Everything that needs the model happens here, in order.
-    private let work = DispatchQueue(label: "stage", qos: .userInteractive)
+    /// Everything that needs the model happens here, in order. Each job drains its own autorelease pool:
+    /// otherwise a dropped model stays in memory while the next job loads a new one.
+    private let work = DispatchQueue(label: "stage", qos: .userInteractive, autoreleaseFrequency: .workItem)
     private var model: MingTTSModel?
     private var release: DispatchWorkItem?
     private var watcher: DispatchSourceFileSystemObject?
