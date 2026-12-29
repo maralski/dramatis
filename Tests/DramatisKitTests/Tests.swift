@@ -85,3 +85,29 @@ func linesStayReadable(markdown: String, line: String) { #expect(Line.spoken(mar
     #expect(Program.path(of: "sh", searching: ["/nowhere", "/bin"]) == "/bin/sh")
     #expect(Program.path(of: "/bin/../bin/sh", searching: []) == "/bin/sh")
 }
+
+/// Plays a line that is made at `rate` seconds of work per second of sound: how late it starts, and whether it runs dry.
+private func rehearse(seconds: Double, expected: Double, rate: Double) -> (start: Double, gap: Bool) {
+    let chunk = 0.08
+    var start: Double?
+    for n in 1...Int(seconds / chunk) {
+        let ready = Double(n) * chunk, now = ready * rate
+        if let start, now > start + ready - chunk { return (start, true) }
+        if start == nil, Pacing.canStart(ready: ready, elapsed: now, expected: expected) { start = now }
+    }
+    return (start ?? seconds * rate, false)
+}
+
+@Test(arguments: [0.2, 0.6, 1.0, 1.2, 2.0, 4.0])
+func aLineNeverRunsDry(rate: Double) {
+    // Lines can be as long as expected, or much shorter.
+    for seconds in [1.0, 4.0, 10.0] {
+        #expect(!rehearse(seconds: seconds, expected: 10, rate: rate).gap)
+        #expect(!rehearse(seconds: seconds, expected: seconds, rate: rate).gap)
+    }
+}
+
+@Test func aFastMacStartsAtOnceAndASlowOneOnlyWaitsForTheDifference() {
+    #expect(rehearse(seconds: 10, expected: 10, rate: 0.2).start < 0.1)
+    #expect(rehearse(seconds: 10, expected: 10, rate: 1.2).start < 5)
+}

@@ -1,45 +1,55 @@
 #!/bin/zsh
-# Builds dist/dramatis-VERSION-macos-arm64.zip: the command-line tool with LICENSE, NOTICE
-# and README.
+# Builds the two downloads in dist/, each with LICENSE, NOTICE and README:
+#   dramatis-VERSION-macos-arm64.zip   the command-line program
+#   Dramatis-app-VERSION-arm64.zip     the menu bar app, with the command-line program inside
 #
-#   scripts/build-release.sh VERSION
+#   scripts/build-release.sh
 #
-# The binary is ad-hoc signed unless DRAMATIS_SIGN_IDENTITY names a Developer ID Application
-# identity. With DRAMATIS_NOTARY_PROFILE (a notarytool keychain profile) as well, the zip is
-# submitted to Apple's notary service. A bare executable cannot carry a stapled ticket, so
-# Gatekeeper looks the notarization up online the first time the tool runs.
+# Ad-hoc signed unless DRAMATIS_SIGN_IDENTITY names a Developer ID Application identity. With
+# DRAMATIS_NOTARY_PROFILE (a notarytool keychain profile) as well, both go to Apple's notary
+# service. The app gets its ticket stapled. A bare program can't carry one, so Gatekeeper looks
+# it up online the first time.
 set -euo pipefail
 
-VERSION="${1:?usage: build-release.sh VERSION}"
-PROJECT_DIRECTORY="${0:A:h:h}"
-NAME="dramatis-${VERSION}-macos-arm64"
-STAGE="${PROJECT_DIRECTORY}/dist/${NAME}"
-ZIP_ARCHIVE="${PROJECT_DIRECTORY}/dist/${NAME}.zip"
+cd "${0:A:h:h}"
+VERSION="$(sed -nE 's/^public let version = "(.*)"$/\1/p' Sources/DramatisKit/Version.swift)"
+[[ -n "${VERSION}" ]] || { echo "no version in Version.swift" >&2; exit 1; }
 IDENTITY="${DRAMATIS_SIGN_IDENTITY:--}"
+PROFILE="${DRAMATIS_NOTARY_PROFILE:-}"
+[[ -z "${PROFILE}" || "${IDENTITY}" != "-" ]] || { echo "notarization needs DRAMATIS_SIGN_IDENTITY" >&2; exit 1; }
 
-cd "${PROJECT_DIRECTORY}"
-grep -q "let version = \"${VERSION}\"" Sources/dramatis/main.swift || { echo "main.swift has another version" >&2; exit 1; }
-swift build -c release --arch arm64 --product dramatis
-BIN_DIRECTORY="$(swift build -c release --arch arm64 --show-bin-path)"
+sign() { # identifier, path
+  if [[ "${IDENTITY}" == "-" ]]; then codesign --force --sign - --identifier "$1" "$2"
+  else codesign --force --sign "${IDENTITY}" --options runtime --timestamp --identifier "$1" "$2"; fi
+  codesign --verify --strict "$2"
+}
+notarize() { [[ -z "${PROFILE}" ]] || xcrun notarytool submit "$1" --keychain-profile "${PROFILE}" --wait; }
 
-rm -rf "${STAGE}" "${ZIP_ARCHIVE}"
-mkdir -p "${STAGE}"
-cp "${BIN_DIRECTORY}/dramatis" LICENSE NOTICE README.md "${STAGE}/"
-chmod 755 "${STAGE}/dramatis"
+swift build -c release --arch arm64
+BIN="$(swift build -c release --arch arm64 --show-bin-path)"
 
-if [[ "${IDENTITY}" == "-" ]]; then
-  codesign --force --sign - "${STAGE}/dramatis"
-else
-  codesign --force --sign "${IDENTITY}" --options runtime --timestamp \
-    --identifier io.github.maralski.dramatis "${STAGE}/dramatis"
-fi
-codesign --verify --strict "${STAGE}/dramatis"
-ditto -c -k --keepParent "${STAGE}" "${ZIP_ARCHIVE}"
+TOOL="dist/dramatis-${VERSION}-macos-arm64"
+FOLDER="dist/Dramatis-app-${VERSION}-arm64"
+APP="${FOLDER}/Dramatis.app"
+rm -rf "${TOOL}" "${TOOL}.zip" "${FOLDER}" "${FOLDER}.zip"
 
-if [[ -n "${DRAMATIS_NOTARY_PROFILE:-}" ]]; then
-  [[ "${IDENTITY}" != "-" ]] || { echo "notarization needs DRAMATIS_SIGN_IDENTITY" >&2; exit 1; }
-  xcrun notarytool submit "${ZIP_ARCHIVE}" --keychain-profile "${DRAMATIS_NOTARY_PROFILE}" --wait
-fi
+mkdir -p "${TOOL}"
+cp "${BIN}/dramatis" LICENSE NOTICE README.md "${TOOL}/"
+sign io.github.maralski.dramatis "${TOOL}/dramatis"
 
-echo "Built ${ZIP_ARCHIVE}"
-shasum -a 256 "${ZIP_ARCHIVE}"
+mkdir -p "${APP}/Contents/MacOS" "${APP}/Contents/Resources"
+sed "s/VERSION/${VERSION}/" Resources/Info.plist > "${APP}/Contents/Info.plist"
+cp Resources/AppIcon.icns LICENSE NOTICE "${APP}/Contents/Resources/"
+cp "${TOOL}/dramatis" "${BIN}/DramatisMenu" "${APP}/Contents/MacOS/"
+cp LICENSE NOTICE README.md "${FOLDER}/"
+sign io.github.maralski.dramatis.menu "${APP}"
+
+ditto -c -k --keepParent "${TOOL}" "${TOOL}.zip"
+ditto -c -k --keepParent "${APP}" "${FOLDER}.zip"
+notarize "${TOOL}.zip" & 
+notarize "${FOLDER}.zip"
+wait $!
+if [[ -n "${PROFILE}" ]]; then xcrun stapler staple "${APP}"; fi
+rm "${FOLDER}.zip"
+ditto -c -k --keepParent "${FOLDER}" "${FOLDER}.zip"
+shasum -a 256 "${TOOL}.zip" "${FOLDER}.zip"
